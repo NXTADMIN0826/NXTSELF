@@ -370,6 +370,80 @@
     * { transition: none !important; }
   }
 </style>
+<style id="fit-to-screen">
+  /* Fit-to-screen: on desktop-sized windows the issue is laid out landscape
+     (masthead panel left, content in two columns right) and scaled so the
+     whole sheet fits the window with no scrolling. Narrow screens keep the
+     original single-column, scrolling layout. */
+  @media (min-width: 960px) and (min-height: 560px) {
+    html.fit, html.fit body { height: 100%; overflow: hidden; }
+    .sheet {
+      max-width: none;
+      margin: 24px auto;
+      display: grid;
+      grid-template-columns: minmax(280px, 26%) 1fr;
+      grid-template-rows: 1fr auto;
+    }
+    html.fit .sheet {
+      position: absolute;
+      left: 50%;
+      top: 24px;
+      margin: 0;
+      transform-origin: top center;
+    }
+    .masthead {
+      grid-row: 1 / 3;
+      display: flex;
+      flex-direction: column;
+      padding: 40px 40px 40px;
+    }
+    .masthead .chevron { right: -110px; top: auto; bottom: -60px; width: 360px; height: 360px; }
+    .masthead .eyebrow { margin-top: 56px; }
+    h1 { font-size: 44px; }
+    .dek { font-size: 17px; }
+    .masthead .meta { margin-top: auto; padding-top: 28px; }
+
+    .body {
+      grid-column: 2;
+      padding: 30px 44px 28px;
+      display: grid;
+      grid-template-columns: 1.08fr 1fr;
+      grid-template-areas: "voice persp" "wins persp" "wins reflect";
+      grid-template-rows: auto auto 1fr;
+      column-gap: 44px;
+      row-gap: 24px;
+      align-content: start;
+    }
+    .body > section { padding-top: 0; }
+    .body > section:nth-of-type(1) { grid-area: voice; }
+    .body > section:nth-of-type(2) { grid-area: persp; }
+    .body > section:nth-of-type(3) { grid-area: wins; }
+    .body > section, .body > .reflect { align-self: start; }
+    .body > .reflect { grid-area: reflect; margin-top: 0; }
+    h2 { font-size: 26px; margin: 8px 0 14px; }
+    .voice { padding: 18px 20px 20px; gap: 14px; }
+    .transcript { padding-top: 12px; font-size: 15px; line-height: 1.6; }
+    .transcript em { font-size: 16px; line-height: 1.55; }
+    .points p { padding: 11px 0; font-size: 15px; line-height: 1.55; }
+    ol.wins { gap: 11px; }
+    ol.wins li { font-size: 15px; line-height: 1.55; }
+    ol.wins li::before { font-size: 20px; }
+    .reflect { padding: 22px 24px 24px; }
+    .reflect p { font-size: 21px; }
+
+    footer {
+      grid-column: 2;
+      padding: 16px 44px 18px;
+      grid-template-columns: auto 1fr;
+      align-items: center;
+      gap: 24px;
+    }
+    .cta { flex-wrap: nowrap; gap: 18px; }
+    .cta p { font-size: 15px; }
+    .sign { padding-top: 0; border-top: 0; justify-content: flex-end; text-align: right; font-size: 12.5px; }
+    .sign-text { flex: 0 1 auto; }
+  }
+</style>
 </head>
 <body>
 <script>document.documentElement.classList.add('js');</script>
@@ -523,6 +597,63 @@
   });
 
   paint(0);
+})();
+</script>
+<script id="fit-to-screen-js">
+/* Sizes the landscape sheet so it fills the window exactly: finds the largest
+   scale at which the content, laid out at (window width / scale), still fits
+   the window height. Re-runs on resize and once fonts have loaded. */
+(function () {
+  var mq = window.matchMedia('(min-width: 960px) and (min-height: 560px)');
+  var root = document.documentElement;
+  var sheet = document.querySelector('.sheet');
+  if (!sheet) return;
+  var GAP = 24, MAX_W = 1480, MIN_S = 0.6;
+
+  function reset() {
+    root.classList.remove('fit');
+    sheet.style.width = sheet.style.minHeight = sheet.style.transform = '';
+  }
+  function heightAt(s, aw) {
+    sheet.style.width = (aw / s) + 'px';
+    sheet.style.minHeight = '0px';
+    return sheet.offsetHeight;
+  }
+  function fit() {
+    if (!mq.matches) { reset(); return; }
+    root.classList.add('fit');
+    var aw = Math.min(window.innerWidth - 2 * GAP, MAX_W);
+    var ah = window.innerHeight - 2 * GAP;
+    var s = 1;
+    if (heightAt(1, aw) > ah) {
+      var lo = MIN_S, hi = 1;
+      for (var i = 0; i < 14; i++) {
+        var mid = (lo + hi) / 2;
+        if (heightAt(mid, aw) * mid <= ah) lo = mid; else hi = mid;
+      }
+      s = lo;
+    }
+    sheet.style.width = (aw / s) + 'px';
+    sheet.style.minHeight = (ah / s) + 'px';
+    sheet.style.transform = 'translateX(-50%) scale(' + s + ')';
+    if (s <= MIN_S && heightAt(s, aw) * s > ah) {
+      // Window too short even at the smallest readable size: allow scrolling.
+      reset();
+    } else {
+      sheet.style.width = (aw / s) + 'px';
+      sheet.style.minHeight = (ah / s) + 'px';
+    }
+  }
+  var queued = false;
+  function queue() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () { queued = false; fit(); });
+  }
+  fit();
+  window.addEventListener('resize', queue);
+  window.addEventListener('load', queue);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(queue);
 })();
 </script>
 </body>
